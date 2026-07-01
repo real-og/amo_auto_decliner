@@ -1,0 +1,7 @@
+Pipfile
+.env
+Pipfile.lock
+readme_private.txt
+phones.txt
+test.py
+config.json
