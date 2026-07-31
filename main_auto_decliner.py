@@ -119,7 +119,7 @@ def main():
 
             if phone and phone in blacklist:
                 print("match", uid, phone)
-                # delete_unsorted(uid)
+                delete_unsorted(uid)
 
         time.sleep(POLLING_TIMEOUT)
 
