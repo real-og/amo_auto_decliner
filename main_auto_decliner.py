@@ -7,9 +7,9 @@ import config_io
 AMO_URL = config_io.get_value('AMO_URL')
 PIPELINE_ID = config_io.get_value('PIPELINE_ID')
 AMO_TOKEN = config_io.get_value('AMO_TOKEN')
+BLACKLIST_CATALOG_ID = config_io.get_value('BLACKLIST_CATALOG_ID')
 
-POLLING_TIMEOUT = 15
-
+POLLING_TIMEOUT = 20
 
 
 HEADERS = {
@@ -17,6 +17,37 @@ HEADERS = {
     "Content-Type": "application/json",
 }
 
+
+def get_list_elements(catalog_id):
+    """Получить все элементы списка."""
+    result = []
+    page = 1
+
+    while True:
+        r = requests.get(
+            f"{AMO_URL}/api/v4/catalogs/{catalog_id}/elements",
+            headers=HEADERS,
+            params={
+                "page": page,
+                "limit": 250,
+            },
+        )
+        r.raise_for_status()
+
+        data = r.json()
+        items = data.get("_embedded", {}).get("elements", [])
+
+        if not items:
+            break
+
+        result.extend(items)
+
+        if len(items) < 250:
+            break
+
+        page += 1
+
+    return result
 
 def norm_phone(phone):
     digits = re.sub(r"\D", "", str(phone))
@@ -33,18 +64,19 @@ def norm_phone(phone):
     return digits
 
 
+
 def load_phones():
     phones = set()
 
-    with open("phones.txt", "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
+    elements = get_list_elements(BLACKLIST_CATALOG_ID)
 
-            if not line:
-                continue
-
-            phone = line.split()[0]  
-            phones.add(norm_phone(phone))
+    for element in elements:
+        for field in element.get("custom_fields_values", []):
+            if field.get("field_name") == "Номер":
+                for value in field.get("values", []):
+                    phone = value.get("value")
+                    if phone:
+                        phones.add(norm_phone(phone))
 
     return phones
 
@@ -87,7 +119,7 @@ def main():
 
             if phone and phone in blacklist:
                 print("match", uid, phone)
-                delete_unsorted(uid)
+                # delete_unsorted(uid)
 
         time.sleep(POLLING_TIMEOUT)
 
